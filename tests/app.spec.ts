@@ -58,7 +58,14 @@ test("charge slider updates its quote and a completed session persists in histor
     .fill("90");
   await expect(page.getByText("+ 22,5 kWh", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Calcular valor" }).click();
-  await expect(page.getByText("R$ 49,50", { exact: true })).toBeVisible();
+  await expect(
+    page
+      .getByText("Resumo da Recarga", { exact: true })
+      .filter({ visible: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("R$ 49,50", { exact: true }).filter({ visible: true }),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Confirmar e iniciar" }).click();
   await expect(page).toHaveURL(/charging/);
   await page.getByRole("button", { name: "Detalhes da recarga" }).click();

@@ -42,6 +42,8 @@ No login, informe um e-mail ou telefone e uma senha de exemplo. Não existe aute
 
 Para finalizar uma sessão, abra **Detalhes da recarga → Concluir recarga de exemplo**. O resultado é salvo no histórico local. Veículos, perfil, preferências, cartão de exemplo e sessão também são preservados no dispositivo.
 
+A troca do cartão principal vale para novas recargas. Uma sessão já iniciada e seu extrato mantêm o cartão escolhido no início. Perfis antigos e o cartão único das versões anteriores são migrados para o novo formato ao abrir o app.
+
 Na conclusão, **Extrato** abre os dados da sessão e **Baixar extrato em PDF** gera um arquivo local. O histórico também abre o extrato de cada recarga. No navegador há download direto; em Android/iOS, o arquivo é salvo ou compartilhado pela janela do sistema. O documento usa uma cópia dos dados da sessão e é marcado como demonstração, sem cobrança real.
 
 O ícone de sino ao lado da bateria configura um alerta até a meta da sessão. **Testar som** habilita e testa o áudio. O alerta dispara uma vez quando a bateria simulada atinge a porcentagem escolhida; é possível avançar a demonstração até o alerta pela mesma janela. Mantenha o app aberto e o volume ligado. Depois de recarregar a página, reative o áudio em **Testar som**. Se som/notificações forem bloqueados, há aviso visual. O navegador não monitora um carro real nem garante alertas com a aba fechada ou o aparelho bloqueado. O app nativo usa notificações locais permitidas pelo usuário; o disparo desta prévia também depende de ela continuar em execução.

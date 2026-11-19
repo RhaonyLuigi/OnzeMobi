@@ -40,7 +40,10 @@ export function ChargingScreen() {
     },
     { label: "Energia total prevista", value: `${decimal(charge.energy)} kWh` },
     { label: "Preço por kWh", value: money(charge.tariff) },
-    { label: "Pagamento", value: `Mastercard ···· ${app.saved.card}` },
+    {
+      label: "Pagamento",
+      value: `Mastercard ···· ${app.session?.paymentLast4 ?? app.saved.card}`,
+    },
   ];
   return (
     <Page dark scroll={false}>
