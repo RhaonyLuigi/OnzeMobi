@@ -48,6 +48,7 @@ export function Art({
   fit = "fill",
   label,
   blur = 0,
+  tintColor,
 }: {
   node?: string;
   name: string;
@@ -57,6 +58,7 @@ export function Art({
   fit?: "fill" | "contain" | "cover";
   label?: string;
   blur?: number;
+  tintColor?: string;
 }) {
   return (
     <View
@@ -70,6 +72,7 @@ export function Art({
         contentFit={fit}
         accessibilityLabel={label}
         blurRadius={blur}
+        tintColor={tintColor}
       />
     </View>
   );
@@ -369,6 +372,7 @@ export function BottomBar({ active = "home" }: { active?: Route }) {
               name={item.icon}
               w={i === 4 ? 24 : 20}
               h={i === 1 ? 22 : i === 4 ? 24 : 20}
+              tintColor={active === item.route ? "#00b0ed" : "white"}
             />
           )}
           <TextLabel

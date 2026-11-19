@@ -23,6 +23,7 @@ import { Art, GradientButton, Page, TextLabel as T, s } from "../components";
 import { colors as C, fonts } from "../design/theme";
 import { useApp, stations, money } from "../state";
 import { BoltIcon, LocateIcon } from "../Icons";
+import MapPanel from "../MapPanel";
 
 function MapDrawing() {
   const gridId = `map-grid-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
@@ -183,7 +184,6 @@ export function MapScreen() {
   const zoomLevel = useRef(1);
   const [pan] = useState(() => new Animated.ValueXY());
   const [zoom] = useState(() => new Animated.Value(1));
-  const [slide] = useState(() => new Animated.Value(0));
   const selected = app.selectedStation;
   const normalized = (value: string) =>
     value
@@ -214,7 +214,6 @@ export function MapScreen() {
         }
       : { x: 0, y: -40 };
     zoomLevel.current = scale;
-    slide.setValue(28);
     const animation = Animated.parallel([
       Animated.timing(pan, {
         toValue: next,
@@ -228,16 +227,10 @@ export function MapScreen() {
         easing: Easing.inOut(Easing.cubic),
         useNativeDriver: driver,
       }),
-      Animated.timing(slide, {
-        toValue: 0,
-        duration: reduceMotion ? 0 : 420,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: driver,
-      }),
     ]);
     animation.start();
     return () => animation.stop();
-  }, [selected, size, pan, zoom, slide, reduceMotion, driver]);
+  }, [selected, size, pan, zoom, reduceMotion, driver]);
   const [responder] = useState(() => {
     let dragStart = { x: 0, y: 0 };
     return PanResponder.create({
@@ -414,17 +407,48 @@ export function MapScreen() {
             <LocateIcon />
           </Pressable>
         </View>
-        <Animated.View
-          style={[
-            mp.panel,
-            {
-              maxHeight: Math.min(size.height * 0.59, 455),
-              transform: [{ translateY: slide }],
-            },
-          ]}
-          testID="station-panel"
+        <MapPanel
+          availableHeight={size.height}
+          reduceMotion={reduceMotion}
+          selectionKey={selected?.id ?? null}
+          header={
+            selected ? (
+              <View style={[s.row, { gap: 11 }]}>
+                <Art
+                  node="139:426"
+                  name={selected.image}
+                  w={48}
+                  h={52}
+                  fit="cover"
+                  style={{ borderRadius: 10 }}
+                />
+                <View style={{ flex: 1 }}>
+                  <T weight="bold" style={{ fontSize: 17, lineHeight: 23 }}>
+                    {selected.name}
+                  </T>
+                  <T style={mp.caption}>{selected.area}</T>
+                </View>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Fechar detalhes do eletroposto"
+                  onPress={() => app.setStation(null)}
+                  style={{ padding: 6 }}
+                >
+                  <T style={{ fontSize: 22 }}>×</T>
+                </Pressable>
+              </View>
+            ) : (
+              <View>
+                <T weight="bold" style={{ fontSize: 19, lineHeight: 25 }}>
+                  Escolha onde recarregar
+                </T>
+                <T style={mp.caption}>
+                  {filtered.length} eletropostos na demonstração
+                </T>
+              </View>
+            )
+          }
         >
-          <View style={mp.handle} />
           {selected ? (
             <>
               <ScrollView
@@ -435,30 +459,6 @@ export function MapScreen() {
                   paddingBottom: 4,
                 }}
               >
-                <View style={[s.row, { gap: 11 }]}>
-                  <Art
-                    node="139:426"
-                    name={selected.image}
-                    w={48}
-                    h={52}
-                    fit="cover"
-                    style={{ borderRadius: 10 }}
-                  />
-                  <View style={{ flex: 1 }}>
-                    <T weight="bold" style={{ fontSize: 17, lineHeight: 23 }}>
-                      {selected.name}
-                    </T>
-                    <T style={mp.caption}>{selected.area}</T>
-                  </View>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Fechar detalhes do eletroposto"
-                    onPress={() => app.setStation(null)}
-                    style={{ padding: 6 }}
-                  >
-                    <T style={{ fontSize: 22 }}>×</T>
-                  </Pressable>
-                </View>
                 <View style={[s.between, { marginVertical: 16 }]}>
                   <View>
                     <T style={mp.caption}>Tarifa da prévia</T>
@@ -558,22 +558,10 @@ export function MapScreen() {
             </>
           ) : (
             <>
-              <View
-                style={[s.between, { paddingHorizontal: 20, marginBottom: 13 }]}
-              >
-                <View>
-                  <T weight="bold" style={{ fontSize: 19, lineHeight: 25 }}>
-                    Escolha onde recarregar
-                  </T>
-                  <T style={mp.caption}>
-                    {filtered.length} eletropostos na demonstração
-                  </T>
-                </View>
-              </View>
               <ScrollView
                 showsVerticalScrollIndicator={false}
                 keyboardShouldPersistTaps="handled"
-                style={{ maxHeight: 240 }}
+                style={{ flex: 1 }}
                 contentContainerStyle={{
                   paddingHorizontal: 16,
                   paddingBottom: 18,
@@ -625,7 +613,7 @@ export function MapScreen() {
               </ScrollView>
             </>
           )}
-        </Animated.View>
+        </MapPanel>
       </View>
     </Page>
   );
@@ -693,27 +681,6 @@ const mp = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     boxShadow: "0px 3px 12px #304a5a16",
-  },
-  panel: {
-    position: "absolute",
-    bottom: 0,
-    left: 0,
-    right: 0,
-    borderTopLeftRadius: 26,
-    borderTopRightRadius: 26,
-    backgroundColor: "white",
-    paddingBottom: 7,
-    boxShadow: "0px -5px 25px #28485812",
-    overflow: "hidden",
-  },
-  handle: {
-    alignSelf: "center",
-    width: 37,
-    height: 4,
-    borderRadius: 4,
-    backgroundColor: "#dbe5eb",
-    marginTop: 10,
-    marginBottom: 18,
   },
   caption: { fontSize: 10, lineHeight: 16, color: "#77909d", marginTop: 3 },
   listItem: {
