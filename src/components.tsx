@@ -194,20 +194,6 @@ export function Range({
     </View>
   );
 }
-export function Clock({ size = 25 }: { size?: number }) {
-  return (
-    <View style={{ width: size, height: size }}>
-      <Art node="84:434" name="imgVector" w={size} />
-      <Art
-        node="84:434"
-        name="imgVector1"
-        w={size * 0.37}
-        h={size * 0.5}
-        style={{ position: "absolute", left: size * 0.4, top: size * 0.26 }}
-      />
-    </View>
-  );
-}
 export function GradientButton({
   title,
   onPress,
