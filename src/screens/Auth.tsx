@@ -15,6 +15,7 @@ import { Art, TextLabel as T, GradientButton, Outline, s } from "../components";
 import { colors as C, fonts, gradient } from "../design/theme";
 import { figmaAssets } from "../design/assets";
 import { useApp } from "../state";
+import { personName } from "../features/inputMasks";
 
 function AuthField({
   placeholder,
@@ -215,7 +216,7 @@ export function AuthScreen() {
                 placeholder="Nome completo"
                 icon="person"
                 value={name}
-                onChange={setName}
+                onChange={(v) => setName(personName(v))}
               />
             )}
             <AuthField

@@ -30,8 +30,27 @@ import {
 } from "../state";
 import { VehicleRow } from "./Main";
 import { ConnectorChoice } from "./Discovery";
-import { vehicleCatalog } from "../features/vehicles";
+import { vehicleCatalog, vehicleLimits } from "../features/vehicles";
+import {
+  alphanumericUpper,
+  decimalInput,
+  emailInput,
+  isValidEmail,
+  isValidPlate,
+  onlyDigits,
+  parseDecimal,
+  personName,
+  plateMask,
+} from "../features/inputMasks";
 import { AlarmSettings, ReceiptSheet } from "./SessionSheets";
+
+type LimitKey = keyof typeof vehicleLimits;
+/** "1 a 250 kWh" — helper text built from the same limits used to validate. */
+const limitHint = (key: LimitKey) => {
+  const { min, max, unit } = vehicleLimits[key];
+  return `Aceita de ${min} a ${max} ${unit}.`;
+};
+const MAX_CARDS = 5;
 function Field({
   label,
   value,
@@ -39,13 +58,18 @@ function Field({
   placeholder,
   keyboard = "default",
   maxLength,
+  hint,
+  autoCapitalize,
 }: {
   label: string;
   value: string;
   onChange: (v: string) => void;
   placeholder?: string;
-  keyboard?: "default" | "numeric" | "email-address";
+  keyboard?: "default" | "number-pad" | "decimal-pad" | "email-address";
   maxLength?: number;
+  /** Small helper text under the input, e.g. the accepted range. */
+  hint?: string;
+  autoCapitalize?: "none" | "words" | "characters";
 }) {
   return (
     <View style={{ marginTop: 12 }}>
@@ -59,9 +83,12 @@ function Field({
         onChangeText={onChange}
         keyboardType={keyboard}
         maxLength={maxLength}
+        autoCapitalize={autoCapitalize}
+        autoCorrect={false}
         placeholderTextColor="#bfbfbf"
         style={sh.input}
       />
+      {!!hint && <T style={sh.hint}>{hint}</T>}
     </View>
   );
 }
@@ -152,31 +179,30 @@ function VehicleForm() {
   const [error, setError] = useState("");
   const save = () => {
     if (!brand || !model) return setError("Selecione a marca e o modelo.");
-    const numeric = (value: string) => Number(value.replace(",", "."));
-    if (
-      ![capacity, range, ac, dc].every(
-        (v) => v.trim() !== "" && Number.isFinite(numeric(v)),
-      ) ||
-      numeric(capacity) <= 0 ||
-      numeric(capacity) > 250 ||
-      numeric(range) <= 0 ||
-      numeric(range) > 1500 ||
-      numeric(ac) <= 0 ||
-      numeric(dc) < 0
-    )
-      return setError(
-        "Confira a capacidade, a autonomia e as potências do veículo.",
-      );
+    const numeric = parseDecimal;
+    // Same limits shown under each field; the message names the wrong one.
+    const technicalFields: [LimitKey, string, string][] = [
+      ["capacity", capacity, "Capacidade da bateria"],
+      ["range", range, "Autonomia"],
+      ["maxAcKw", ac, "Potência máxima AC"],
+      ["maxDcKw", dc, "Potência máxima DC"],
+    ];
+    for (const [key, value, name] of technicalFields) {
+      const { min, max, unit } = vehicleLimits[key];
+      const n = numeric(value);
+      if (!Number.isFinite(n) || n < min || n > max) {
+        setTechnical(true);
+        return setError(`${name}: informe um valor de ${min} a ${max} ${unit}.`);
+      }
+    }
     if (connector === "CCS 2" && numeric(dc) === 0)
       return setError(
         "Este veículo não tem potência DC informada. Selecione Tipo 2 ou ajuste os dados técnicos.",
       );
-    if (
-      !/^[A-Z]{3}[0-9][A-Z0-9][0-9]{2}$/.test(
-        plate.toUpperCase().replace(/[^A-Z0-9]/g, ""),
-      )
-    )
-      return setError("Informe uma placa válida, como AAA1A23.");
+    if (!isValidPlate(plate))
+      return setError(
+        "Informe uma placa válida: Mercosul (ABC1D23) ou modelo antigo (ABC1234).",
+      );
     const v: Vehicle = {
       ...sampleVehicle,
       id: editing?.id ?? Date.now().toString(),
@@ -252,10 +278,11 @@ function VehicleForm() {
       />
       <Field
         label="Placa do veículo"
-        placeholder="AAA1A23"
+        placeholder="ABC1D23"
         value={plate}
-        maxLength={7}
-        onChange={(v) => setPlate(v.toUpperCase().replace(/[^A-Z0-9]/g, ""))}
+        autoCapitalize="characters"
+        onChange={(v) => setPlate(plateMask(v))}
+        hint="Mercosul (ABC1D23) ou modelo antigo (ABC1234)."
       />
       <T
         style={{ color: "#000", fontSize: 13, marginTop: 13, marginBottom: 14 }}
@@ -310,29 +337,34 @@ function VehicleForm() {
           </Pressable>
           {technical && (
             <>
+              {/* Digits plus one "." or "," only; letters never appear. */}
               <Field
                 label="Capacidade da bateria (kWh)"
                 value={capacity}
-                onChange={setCapacity}
-                keyboard="numeric"
+                onChange={(v) => setCapacity(decimalInput(v))}
+                keyboard="decimal-pad"
+                hint={limitHint("capacity")}
               />
               <Field
                 label="Autonomia com carga completa (km)"
                 value={range}
-                onChange={setRange}
-                keyboard="numeric"
+                onChange={(v) => setRange(onlyDigits(v, 4))}
+                keyboard="number-pad"
+                hint={limitHint("range")}
               />
               <Field
                 label="Potência máxima AC (kW)"
                 value={ac}
-                onChange={setAc}
-                keyboard="numeric"
+                onChange={(v) => setAc(decimalInput(v))}
+                keyboard="decimal-pad"
+                hint={limitHint("maxAcKw")}
               />
               <Field
                 label="Potência máxima DC (kW)"
                 value={dc}
-                onChange={setDc}
-                keyboard="numeric"
+                onChange={(v) => setDc(decimalInput(v))}
+                keyboard="decimal-pad"
+                hint={`${limitHint("maxDcKw")} Use 0 se não houver recarga rápida.`}
               />
             </>
           )}
@@ -429,10 +461,159 @@ function GarageContent() {
     </View>
   );
 }
+// "Minha Conta": the inputs start with the saved values (editable directly)
+// or empty with a placeholder hint, never with fake text to erase by hand.
+function AccountSheet() {
+  const app = useApp();
+  const [name, setName] = useState(app.saved.profile.name);
+  const [email, setEmail] = useState(app.saved.profile.email);
+  const save = () => {
+    const cleanName = name.trim();
+    const cleanEmail = email.trim();
+    if (cleanEmail && !isValidEmail(cleanEmail))
+      return app.setToast("Informe um e-mail válido, como nome@exemplo.com.");
+    app.update({ profile: { name: cleanName, email: cleanEmail } });
+    app.setSheet(null);
+    app.setToast("Dados atualizados.");
+  };
+  return (
+    <View style={sh.body}>
+      <Field
+        label="Nome completo"
+        placeholder="Digite seu nome"
+        value={name}
+        onChange={(v) => setName(personName(v))}
+        autoCapitalize="words"
+        hint="Letras, espaços, hífen e apóstrofo (ex.: Ana-Maria D'Ávila)."
+      />
+      <Field
+        label="E-mail"
+        placeholder="nome@exemplo.com"
+        value={email}
+        onChange={(v) => setEmail(emailInput(v))}
+        keyboard="email-address"
+        autoCapitalize="none"
+      />
+      <GradientButton
+        title="Salvar alterações"
+        style={sh.button}
+        onPress={save}
+      />
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => app.go("login")}
+        style={{ padding: 16, alignItems: "center" }}
+      >
+        <T style={{ color: "#b3261e" }}>Sair da conta</T>
+      </Pressable>
+    </View>
+  );
+}
+
+// Payment: list of demo cards (last 4 digits). Tap a card to make it the
+// primary one used in new charges; add up to MAX_CARDS; remove any except
+// the last remaining card.
+function PaymentSheet() {
+  const app = useApp();
+  const { cards, card: primary } = app.saved;
+  const [digits, setDigits] = useState("");
+  const addCard = () => {
+    if (digits.length !== 4)
+      return app.setToast("Digite os 4 últimos dígitos do cartão de exemplo.");
+    if (cards.includes(digits))
+      return app.setToast("Esse cartão já está cadastrado.");
+    if (cards.length >= MAX_CARDS)
+      return app.setToast(`Você pode cadastrar até ${MAX_CARDS} cartões.`);
+    app.update({ cards: [...cards, digits], card: digits });
+    setDigits("");
+    app.setToast("Cartão adicionado e definido como principal.");
+  };
+  const removeCard = (last4: string) => {
+    const rest = cards.filter((c) => c !== last4);
+    app.update({
+      cards: rest,
+      card: last4 === primary ? rest[0] : primary,
+    });
+  };
+  return (
+    <View style={sh.body}>
+      <View style={{ gap: 10 }}>
+        {cards.map((last4) => {
+          const isPrimary = last4 === primary;
+          return (
+            <View
+              key={last4}
+              style={[
+                s.row,
+                {
+                  gap: 16,
+                  padding: 12,
+                  backgroundColor: C.light,
+                  borderRadius: 12,
+                  borderWidth: 1,
+                  borderColor: isPrimary ? C.ink : "transparent",
+                },
+              ]}
+            >
+              <Pressable
+                accessibilityRole="radio"
+                accessibilityState={{ checked: isPrimary }}
+                aria-checked={isPrimary}
+                accessibilityLabel={`Usar cartão final ${last4}`}
+                onPress={() => app.update({ card: last4 })}
+                style={[s.row, { gap: 16, flex: 1 }]}
+              >
+                <Art node="92:685" name="imgImage13" w={45} h={28} />
+                <View style={{ flex: 1 }}>
+                  <T weight="semibold">.... {last4}</T>
+                  <T style={{ fontSize: 12, color: C.gray }}>
+                    {isPrimary ? "Principal" : "Toque para usar"}
+                  </T>
+                </View>
+              </Pressable>
+              {cards.length > 1 && (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Remover cartão final ${last4}`}
+                  onPress={() => removeCard(last4)}
+                  style={{ padding: 6 }}
+                >
+                  <T style={{ color: "#b3261e", fontSize: 12 }}>Remover</T>
+                </Pressable>
+              )}
+            </View>
+          );
+        })}
+      </View>
+      {cards.length < MAX_CARDS ? (
+        <>
+          <Field
+            label="Últimos 4 dígitos do cartão de exemplo"
+            value={digits}
+            onChange={(v) => setDigits(onlyDigits(v, 4))}
+            keyboard="number-pad"
+            placeholder="1234"
+            hint="Somente números."
+          />
+          <GradientButton
+            title="Adicionar cartão"
+            style={sh.button}
+            onPress={addCard}
+          />
+        </>
+      ) : (
+        <T style={sh.note}>Limite de {MAX_CARDS} cartões atingido.</T>
+      )}
+      <T style={sh.note}>
+        Esta prévia usa apenas cartões de exemplo. Nenhuma cobrança será feita.
+      </T>
+    </View>
+  );
+}
+
 function SheetContent() {
   const app = useApp();
   const [value, setValue] = useState("");
-  const [second, setSecond] = useState("");
   const [checked, setChecked] = useState(app.saved.notifications);
   switch (app.sheet) {
     case "alarm":
@@ -452,9 +633,10 @@ function SheetContent() {
           <Field
             label="Código do carregador"
             value={value}
-            onChange={setValue}
+            onChange={(v) => setValue(alphanumericUpper(v, 20))}
             placeholder="Ex.: ONZE001"
-            maxLength={20}
+            autoCapitalize="characters"
+            hint="Somente letras e números."
           />
           <T style={sh.note}>
             Use um código de exemplo para explorar a recarga.
@@ -474,88 +656,9 @@ function SheetContent() {
         </View>
       );
     case "account":
-      return (
-        <View style={sh.body}>
-          <Field
-            label="Nome completo"
-            value={value || app.saved.profile.name}
-            onChange={setValue}
-          />
-          <Field
-            label="E-mail"
-            value={second || app.saved.profile.email}
-            onChange={setSecond}
-            keyboard="email-address"
-          />
-          <GradientButton
-            title="Salvar alterações"
-            style={sh.button}
-            onPress={() => {
-              app.update({
-                profile: {
-                  name: value.trim() || app.saved.profile.name,
-                  email: second.trim() || app.saved.profile.email,
-                },
-              });
-              app.setSheet(null);
-              app.setToast("Dados atualizados.");
-            }}
-          />
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => app.go("login")}
-            style={{ padding: 16, alignItems: "center" }}
-          >
-            <T style={{ color: "#b3261e" }}>Sair da conta</T>
-          </Pressable>
-        </View>
-      );
+      return <AccountSheet />;
     case "payment":
-      return (
-        <View style={sh.body}>
-          <View
-            style={[
-              s.row,
-              {
-                gap: 20,
-                padding: 12,
-                backgroundColor: C.light,
-                borderRadius: 12,
-              },
-            ]}
-          >
-            <Art node="92:685" name="imgImage13" w={45} h={28} />
-            <View>
-              <T weight="semibold">.... {app.saved.card}</T>
-              <T>Mastercard</T>
-            </View>
-          </View>
-          <Field
-            label="Últimos 4 dígitos do cartão de exemplo"
-            value={value}
-            onChange={setValue}
-            keyboard="numeric"
-            maxLength={4}
-            placeholder="1234"
-          />
-          <T style={sh.note}>
-            Esta prévia usa apenas cartões de exemplo. Nenhuma cobrança será
-            feita.
-          </T>
-          <GradientButton
-            title="Salvar forma de pagamento"
-            style={sh.button}
-            onPress={() => {
-              if (!/^\d{4}$/.test(value))
-                return app.setToast(
-                  "Digite os 4 últimos dígitos do cartão de exemplo.",
-                );
-              app.update({ card: value });
-              app.setSheet(null);
-            }}
-          />
-        </View>
-      );
+      return <PaymentSheet />;
     case "details":
       return (
         <View style={sh.body}>
@@ -834,6 +937,7 @@ const sh = StyleSheet.create({
     color: "#465366",
   },
   note: { fontSize: 12, lineHeight: 18, color: "#6b7280", marginTop: 12 },
+  hint: { fontSize: 11, lineHeight: 15, color: "#6b7280", marginTop: 5, marginLeft: 3 },
   button: { marginTop: 24 },
   input: {
     height: 35,

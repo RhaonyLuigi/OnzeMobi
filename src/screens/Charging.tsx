@@ -1,5 +1,6 @@
-import React from "react";
+import React, { useState } from "react";
 import { View, Pressable, StyleSheet, TextInput } from "react-native";
+import { addMinutes, completeTime, timeMask } from "../features/inputMasks";
 
 import { LinearGradient } from "expo-linear-gradient";
 import {
@@ -18,6 +19,23 @@ import { colors as C, fonts } from "../design/theme";
 import { useApp, money, decimal } from "../state";
 
 const label = { color: "#ddf2ff", fontSize: 12, lineHeight: 15 };
+const simFieldBox = {
+  height: 33,
+  borderWidth: 1,
+  borderColor: "#00a2ffad",
+  borderRadius: 7,
+  marginTop: 5,
+  paddingHorizontal: 13,
+  gap: 16,
+};
+
+// Charger types offered in the simulation (picked from a list).
+const simChargers = [
+  { power: 22, connector: "Tipo 2", label: "AC 22 kW · Tipo 2" },
+  { power: 60, connector: "CCS 2", label: "DC 60 kW · CCS 2 (rápido)" },
+  { power: 150, connector: "CCS 2", label: "DC 150 kW · CCS 2 (ultrarrápido)" },
+] as const;
+const DEFAULT_START = "14:25";
 function SimField({
   title,
   icon,
@@ -43,32 +61,45 @@ function SimField({
         <Art node="226:1091" name={icon} w={25} h={20} fit="contain" />
         <T style={label}>{title}</T>
       </View>
-      <Pressable
-        disabled={!onPress}
-        accessibilityRole={onPress ? "button" : undefined}
-        accessibilityLabel={title}
-        onPress={onPress}
-        style={[
-          s.row,
-          {
-            height: 33,
-            borderWidth: 1,
-            borderColor: "#00a2ffad",
-            borderRadius: 7,
-            marginTop: 5,
-            paddingHorizontal: 13,
-            gap: 16,
-          },
-        ]}
-      >
-        {children}
-      </Pressable>
+      {onPress ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={title}
+          onPress={onPress}
+          style={[s.row, simFieldBox]}
+        >
+          {children}
+        </Pressable>
+      ) : (
+        // Plain container for inputs: a disabled Pressable would mark the
+        // TextInput inside it as disabled for screen readers.
+        <View style={[s.row, simFieldBox]}>{children}</View>
+      )}
     </View>
   );
 }
 export function SimulationScreen() {
   const app = useApp();
   const { energy, minutes } = app;
+  const [chargerOpen, setChargerOpen] = useState(false);
+  // A station chosen on the map takes precedence over the generic charger.
+  const chargerPower = app.selectedStation
+    ? (app.stationConnector?.powerKw ?? 0)
+    : app.power;
+  const chargerLabel = app.selectedStation
+    ? `${app.selectedStation.name} · ${app.connector} ${chargerPower} kW`
+    : (simChargers.find((c) => c.power === app.power)?.label ??
+      `${app.power} kW`);
+  const usedPower = app.quote.powerKw;
+  // Explains why the result may not change between chargers: the vehicle
+  // accepts at most its own AC/DC power, whatever the charger offers.
+  const powerNote = !app.simReady
+    ? ""
+    : usedPower <= 0
+      ? `O ${app.vehicle.model} não aceita recarga ${app.connector === "Tipo 2" ? "AC" : "DC"}. Escolha outro carregador.`
+      : usedPower < chargerPower
+        ? `Potência usada no cálculo: ${decimal(usedPower)} kW. O ${app.vehicle.model} aceita no máximo ${decimal(usedPower)} kW neste tipo de recarga, então um carregador mais potente não reduz o tempo.`
+        : `Potência usada no cálculo: ${decimal(usedPower)} kW.`;
   return (
     <Page dark>
       <Header logo />
@@ -115,27 +146,66 @@ export function SimulationScreen() {
           <SimField
             title="Carregador"
             icon="imgInicio"
-            onPress={() => {
-              const power =
-                app.power === 60 ? 150 : app.power === 150 ? 22 : 60;
-              app.setPower(power);
-              app.setConnector(power === 22 ? "Tipo 2" : "CCS 2");
-              app.setStation(null);
-            }}
+            onPress={() => setChargerOpen(!chargerOpen)}
           >
             <Art node="226:1091" name="imgImage29" w={25} h={26} />
-            <T style={{ color: "#d4d4d4", fontSize: 12, flex: 1 }}>
-              {app.power === 22 ? "AC 22kW" : `DC ${app.power}kW (rápido)`}
+            <T
+              numberOfLines={1}
+              style={{ color: "#d4d4d4", fontSize: 12, flex: 1 }}
+            >
+              {chargerLabel}
             </T>
             <Art node="226:1091" name="imgChevronDown" w={16} />
           </SimField>
+          {chargerOpen && (
+            <View
+              accessibilityRole="radiogroup"
+              style={{
+                borderWidth: 1,
+                borderColor: "#00a2ffad",
+                borderRadius: 12,
+                overflow: "hidden",
+              }}
+            >
+              {simChargers.map((c) => {
+                const active = !app.selectedStation && app.power === c.power;
+                return (
+                  <Pressable
+                    key={c.power}
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: active }}
+                    aria-checked={active}
+                    accessibilityLabel={c.label}
+                    onPress={() => {
+                      app.setPower(c.power);
+                      app.setConnector(c.connector);
+                      app.setStation(null);
+                      setChargerOpen(false);
+                    }}
+                    style={{
+                      paddingVertical: 11,
+                      paddingHorizontal: 16,
+                      backgroundColor: active ? "#00a2ff33" : "transparent",
+                      borderBottomWidth: 1,
+                      borderColor: "#00a2ff40",
+                    }}
+                  >
+                    <T style={{ color: "white", fontSize: 13 }}>{c.label}</T>
+                  </Pressable>
+                );
+              })}
+            </View>
+          )}
           <SimField title="Horário de início" icon="imgImage28">
+            {/* Digits only: the ":" is inserted automatically (0730 → 07:30). */}
             <TextInput
               accessibilityLabel="Horário de início"
-              value={app.time === "12:45" ? "14:25" : app.time}
-              onChangeText={app.setTime}
-              placeholder="14:25"
-              maxLength={5}
+              value={app.time}
+              onChangeText={(v) => app.setTime(timeMask(v))}
+              onBlur={() => app.setTime(completeTime(app.time, DEFAULT_START))}
+              keyboardType="number-pad"
+              placeholder={DEFAULT_START}
+              placeholderTextColor="#8aa0b8"
               style={{
                 color: "#d4d4d4",
                 fontSize: 12,
@@ -281,6 +351,19 @@ export function SimulationScreen() {
             </View>
           </View>
         </View>
+        {app.simReady && (
+          <View style={{ marginTop: 12, paddingHorizontal: 4, gap: 4 }}>
+            {/^\d{2}:\d{2}$/.test(app.time) && minutes > 0 && (
+              <T style={[label, { color: "white" }]}>
+                Início às {app.time} · término previsto às{" "}
+                {addMinutes(app.time, minutes)}
+              </T>
+            )}
+            <T style={[label, { fontSize: 11, lineHeight: 15 }]}>
+              {powerNote}
+            </T>
+          </View>
+        )}
         <View
           style={[
             s.row,

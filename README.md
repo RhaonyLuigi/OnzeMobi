@@ -34,10 +34,11 @@ No login, informe um e-mail ou telefone e uma senha de exemplo. Não existe aute
 - QR Code visual e entrada manual de um código de exemplo, como `ONZE001`.
 - Minha Garagem em popup no perfil, com cadastro, edição, remoção e seleção de veículos.
 - Cadastro direto pelo início e botão de recarga após selecionar um veículo. A configuração exige um veículo e um eletroposto.
-- Simulação por veículo, com bateria informada pelo usuário, capacidade, autonomia e limites de potência ajustáveis. Os valores de referência do catálogo são demonstrativos e variam conforme a versão real do carro.
+- Simulação por veículo, com bateria informada pelo usuário, capacidade, autonomia e limites de potência ajustáveis. Os valores de referência do catálogo são demonstrativos e variam conforme a versão real do carro. O carregador é escolhido em uma lista, o horário de início recebe máscara automática (`0730` → `07:30`) e a tela mostra a potência usada no cálculo, o limite do veículo e o término previsto.
+- Os campos filtram a digitação: dados técnicos aceitam só números com `.` ou `,` dentro de limites exibidos abaixo de cada campo; a placa aceita os formatos Mercosul (`ABC1D23`) e antigo (`ABC1234`); o código do carregador aceita só letras e números; o nome aceita letras, espaços, hífen e apóstrofo.
 - Aba Viagem com conversa demonstrativa, origem/destino, veículo, comparação de prioridades e lista de paradas ilustrativas. A conversa é preservada ao navegar e ao reabrir o app.
 - Configuração, orçamento, confirmação, acompanhamento e conclusão de recarga.
-- Perfil e janelas para conta, pagamento de exemplo, preferências e histórico.
+- Perfil e janelas para conta, pagamento de exemplo (até 5 cartões, com escolha do principal), preferências e histórico.
 
 Para finalizar uma sessão, abra **Detalhes da recarga → Concluir recarga de exemplo**. O resultado é salvo no histórico local. Veículos, perfil, preferências, cartão de exemplo e sessão também são preservados no dispositivo.
 

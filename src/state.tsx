@@ -151,7 +151,10 @@ type Saved = {
   profile: { name: string; email: string };
   history: Charge[];
   active: boolean;
+  /** Last 4 digits of the primary (selected) demo card. */
   card: string;
+  /** All saved demo cards (last 4 digits); always contains `card`. */
+  cards: string[];
   session: Charge | null;
   notifications: boolean;
   trip: TripConversation;
@@ -167,10 +170,12 @@ type Saved = {
 const initial: Saved = {
   vehicles: [],
   selected: null,
-  profile: { name: "Nome", email: "Seunome@gmail.com" },
+  // Empty profile: screens show placeholders instead of fake values.
+  profile: { name: "", email: "" },
   history: [],
   active: false,
   card: "1234",
+  cards: ["1234"],
   session: null,
   notifications: true,
   trip: newTrip(),
@@ -179,7 +184,7 @@ const initial: Saved = {
     target: 80,
     connector: "CCS 2",
     power: 60,
-    time: "12:45",
+    time: "14:25",
   },
   alarm: null,
 };
@@ -259,9 +264,26 @@ function useAppState() {
         if (value) {
           try {
             const data = JSON.parse(value);
+            // Older versions stored the placeholders "Nome" and
+            // "Seunome@gmail.com" as real values; treat them as empty.
+            const profile = {
+              name: data.profile?.name === "Nome" ? "" : (data.profile?.name ?? ""),
+              email:
+                data.profile?.email === "Seunome@gmail.com"
+                  ? ""
+                  : (data.profile?.email ?? ""),
+            };
+            // Older versions had a single card; keep it as the first one.
+            const card: string = data.card ?? initial.card;
+            const cards: string[] = Array.isArray(data.cards)
+              ? data.cards
+              : [card];
             setSaved({
               ...initial,
               ...data,
+              profile,
+              card,
+              cards: cards.includes(card) ? cards : [card, ...cards],
               vehicles: (data.vehicles ?? []).filter(
                 (v: Vehicle) => v.id !== "preview",
               ),

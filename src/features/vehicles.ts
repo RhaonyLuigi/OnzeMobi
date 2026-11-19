@@ -1,3 +1,14 @@
+// Accepted range for each technical field of the vehicle form. Every field
+// has a limit so the user always knows what is allowed. AC tops out at 22 kW
+// (three-phase wallbox); 350 kW covers the fastest public DC chargers.
+// DC accepts 0 for vehicles without fast charging.
+export const vehicleLimits = {
+  capacity: { min: 1, max: 250, unit: "kWh" },
+  range: { min: 1, max: 1500, unit: "km" },
+  maxAcKw: { min: 1, max: 22, unit: "kW" },
+  maxDcKw: { min: 0, max: 350, unit: "kW" },
+} as const;
+
 // Editable reference values for the front-end demo, not specifications for a trim/year.
 export const vehicleCatalog: Record<
   string,

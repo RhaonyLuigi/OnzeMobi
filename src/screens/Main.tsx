@@ -327,7 +327,7 @@ export function HomeScreen() {
           }}
         >
           Olá
-          {app.saved.profile.name !== "Nome"
+          {app.saved.profile.name
             ? `, ${app.saved.profile.name.split(" ")[0]}`
             : ""}
           !
@@ -740,7 +740,7 @@ export function ProfileScreen() {
             marginTop: 10,
           }}
         >
-          {app.saved.profile.name}
+          {app.saved.profile.name || "Seu nome"}
         </T>
         <T
           weight="semibold"
@@ -753,7 +753,7 @@ export function ProfileScreen() {
             marginTop: 7,
           }}
         >
-          {app.saved.profile.email}
+          {app.saved.profile.email || "Adicione seu e-mail em Minha Conta"}
         </T>
       </LinearGradient>
       <View style={[s.whitePanel, { paddingTop: 10 }]}>
