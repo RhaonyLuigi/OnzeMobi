@@ -106,6 +106,29 @@ test("station and simulation survive login and registration before a charge star
   await expect(page).toHaveURL(/\/charging$/);
 });
 
+test("login from the simulator continues through the map before registering the vehicle", async ({
+  page,
+}) => {
+  await page.goto("/home");
+  await selectGuestModel(page);
+  await page.getByRole("button", { name: "Recarregar meu veículo" }).click();
+  await expect(page).toHaveURL(/\/login\?next=map$/);
+  await login(page);
+  await expect(page).toHaveURL(/\/map$/);
+  await page
+    .getByTestId("station-panel")
+    .getByRole("button", { name: "Taguatinga Shopping", exact: true })
+    .click();
+  await page.getByRole("button", { name: "Recarregar", exact: true }).click();
+  await expect(page).toHaveURL(/\/configure$/);
+  await page
+    .getByRole("button", { name: "Cadastre seu veículo", exact: true })
+    .click();
+  await expect(
+    page.getByRole("button", { name: "Modelo do veículo", exact: true }),
+  ).toContainText("Dolphin");
+});
+
 for (const route of [
   "trip",
   "profile",
