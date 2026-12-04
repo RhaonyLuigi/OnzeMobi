@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React from "react";
 import {
   ActivityIndicator,
   Platform,
@@ -9,11 +9,9 @@ import {
 } from "react-native";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
-import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { figmaAssets } from "../design/assets";
 import { colors as C, fonts } from "../design/theme";
-import { useApp } from "../state";
 
 export function LaunchVisual({
   fontsReady = true,
@@ -106,19 +104,6 @@ export function LaunchVisual({
       </View>
     </View>
   );
-}
-
-export function SplashScreen() {
-  const { ready, route } = useApp();
-  const router = useRouter();
-  const [imageReady, setImageReady] = useState(false);
-  useEffect(() => {
-    if (!ready || !imageReady || route !== "splash") return;
-    // Let the opening photograph display before leaving, including on a cold cache.
-    const timer = setTimeout(() => router.replace("/login"), 2400);
-    return () => clearTimeout(timer);
-  }, [ready, imageReady, route, router]);
-  return <LaunchVisual onImageReady={() => setImageReady(true)} />;
 }
 
 const styles = StyleSheet.create({

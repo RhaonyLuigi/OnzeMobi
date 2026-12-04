@@ -1,1 +1,1 @@
-export { SplashScreen as default } from "../screens/Splash";
+export { HomeScreen as default } from "../screens/Main";

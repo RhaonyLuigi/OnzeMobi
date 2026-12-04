@@ -1,5 +1,9 @@
 import { test, expect } from "@playwright/test";
-import { seedDriver } from "./fixtures";
+import { seedDriver, seedAccount } from "./fixtures";
+
+test.beforeEach(async ({ page }) => {
+  await seedAccount(page);
+});
 
 // Fields filter invalid characters while typing instead of rejecting them
 // only on save.
@@ -136,10 +140,11 @@ test("legacy profile and single card migrate without losing edited account data"
   page,
 }) => {
   await page.addInitScript(() => {
-    if (!localStorage.getItem("onze-mobi:v1"))
+    if (!JSON.parse(localStorage.getItem("onze-mobi:v1") || "{}").profile)
       localStorage.setItem(
         "onze-mobi:v1",
         JSON.stringify({
+          authenticated: true,
           profile: { name: "Nome", email: "Seunome@gmail.com" },
           card: "9876",
         }),
@@ -210,9 +215,7 @@ test("switching the primary card keeps the payment of an ongoing charge", async 
   ).toHaveAttribute("aria-checked", "true");
   await page.getByRole("button", { name: "Fechar", exact: true }).click();
   await page.getByRole("tab", { name: "Inicio", exact: true }).click();
-  await page
-    .getByRole("button", { name: "Ver detalhes de recarga" })
-    .click();
+  await page.getByRole("button", { name: "Ver detalhes de recarga" }).click();
   await expect(
     page
       .getByText("Mastercard ···· 1234", { exact: true })

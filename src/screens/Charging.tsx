@@ -137,7 +137,7 @@ export function SimulationScreen() {
           >
             <Art node="226:1091" name="imgCarro" w={41} h={15} />
             <T style={{ color: "#d4d4d4", fontSize: 12, flex: 1 }}>
-              {app.selected
+              {app.simReady
                 ? `${app.vehicle.brand} ${app.vehicle.model}`
                 : "Modelo do carro"}
             </T>
@@ -359,9 +359,7 @@ export function SimulationScreen() {
                 {addMinutes(app.time, minutes)}
               </T>
             )}
-            <T style={[label, { fontSize: 11, lineHeight: 15 }]}>
-              {powerNote}
-            </T>
+            <T style={[label, { fontSize: 11, lineHeight: 15 }]}>{powerNote}</T>
           </View>
         )}
         <View
@@ -394,7 +392,7 @@ export function SimulationScreen() {
         {app.simReady && (
           <GradientButton
             title="Encontrar carregador"
-            onPress={() => app.go("map")}
+            onPress={() => app.requestLogin("map")}
             style={{ marginTop: 18, marginBottom: 16 }}
           />
         )}

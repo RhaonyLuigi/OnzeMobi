@@ -111,7 +111,7 @@ export function StationRow({
 }
 function HomeSimulation() {
   const app = useApp();
-  const selected = app.selected;
+  const selected = app.simulationVehicle;
   return (
     <View testID="home-simulation" style={[m.simulation, { padding: 14 }]}>
       <View style={[s.row, { gap: 22 }]}>
@@ -327,7 +327,7 @@ export function HomeScreen() {
           }}
         >
           Olá
-          {app.saved.profile.name
+          {app.authenticated && app.saved.profile.name
             ? `, ${app.saved.profile.name.split(" ")[0]}`
             : ""}
           !
@@ -342,6 +342,22 @@ export function HomeScreen() {
         >
           Que bom te ver por aqui!
         </T>
+        {!app.authenticated && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Entrar ou criar conta"
+            onPress={() => app.go("login")}
+            style={{
+              alignSelf: "flex-start",
+              marginTop: 14,
+              paddingVertical: 9,
+            }}
+          >
+            <T weight="semibold" style={{ color: C.cyan, fontSize: 13 }}>
+              Entrar ou criar conta →
+            </T>
+          </Pressable>
+        )}
         <LinearGradient
           colors={["#00d26a", "#00a8e8", "#0055d4"]}
           start={{ x: 0, y: 0 }}
@@ -374,7 +390,9 @@ export function HomeScreen() {
               marginTop: 24,
             }}
           >
-            Carregue seu carro com mais praticidade
+            {app.authenticated
+              ? "Carregue seu carro com mais praticidade"
+              : "Quanto custa recarregar seu carro?"}
           </T>
           <T
             style={{
@@ -385,12 +403,22 @@ export function HomeScreen() {
               marginTop: 13,
             }}
           >
-            Encontre o carregador mais próximo ou escaneie o QR Code
+            {app.authenticated
+              ? "Encontre o carregador mais próximo ou escaneie o QR Code"
+              : "Escolha um modelo e simule sem criar conta"}
           </T>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Encontrar carregadores"
+            accessibilityLabel={
+              app.authenticated
+                ? "Encontrar carregadores"
+                : "Simular sem cadastro"
+            }
             onPress={() => {
+              if (!app.authenticated) {
+                app.go("simulation");
+                return;
+              }
               app.setStation(null);
               app.go("map");
             }}
@@ -406,7 +434,9 @@ export function HomeScreen() {
             }}
           >
             <T style={{ color: "#000", fontSize: 12 }}>
-              Encontrar carregadores
+              {app.authenticated
+                ? "Encontrar carregadores"
+                : "Simular sem cadastro"}
             </T>
           </Pressable>
         </View>
@@ -426,23 +456,29 @@ export function HomeScreen() {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={
-            app.selected
-              ? "Escolha seu veículo para recarregar"
-              : "Cadastre seu veículo"
+            !app.authenticated
+              ? "Escolha um modelo para simular"
+              : app.selected
+                ? "Escolha seu veículo para recarregar"
+                : "Cadastre seu veículo"
           }
           onPress={() =>
-            app.saved.vehicles.length
-              ? app.setSheet("vehicle-picker")
-              : app.openVehicleForm()
+            !app.authenticated
+              ? app.setSheet("simulation-vehicle")
+              : app.saved.vehicles.length
+                ? app.setSheet("vehicle-picker")
+                : app.openVehicleForm()
           }
           style={[s.row, { minHeight: 76, gap: 14, marginBottom: 24 }]}
         >
           <Car w={64} />
           <View style={{ flex: 1 }}>
             <T weight="semibold" style={{ color: "#000", lineHeight: 22 }}>
-              {app.selected
-                ? `${app.selected.brand} ${app.selected.model}`
-                : "Cadastre seu veículo"}
+              {app.simulationVehicle
+                ? `${app.simulationVehicle.brand} ${app.simulationVehicle.model}`
+                : app.authenticated
+                  ? "Cadastre seu veículo"
+                  : "Simule sem criar conta"}
             </T>
             <T
               numberOfLines={1}
@@ -453,26 +489,32 @@ export function HomeScreen() {
                 marginTop: 5,
               }}
             >
-              {app.selected
-                ? `Bateria informada: ${app.selected.battery}% · Trocar veículo`
-                : "Personalize sua experiência de recarga"}
+              {!app.authenticated
+                ? "Escolha um modelo · Sem placa e sem cadastro"
+                : app.selected
+                  ? `Bateria informada: ${app.selected.battery}% · Trocar veículo`
+                  : "Personalize sua experiência de recarga"}
             </T>
           </View>
           <Chevron color="#000" />
         </Pressable>
-        {app.selected && !app.saved.active && (
+        {app.simReady && (!app.authenticated || !app.saved.active) && (
           <GradientButton
             title="Recarregar meu veículo"
             onPress={() => {
               app.setStation(null);
-              app.go("map");
+              app.requestLogin("map");
             }}
             style={{ marginBottom: 22 }}
             round={13}
             textStyle={{ color: C.navy }}
           />
         )}
-        {app.saved.active ? <ActiveCharge /> : <HomeSimulation />}
+        {app.authenticated && app.saved.active ? (
+          <ActiveCharge />
+        ) : (
+          <HomeSimulation />
+        )}
         <View style={[s.between, { marginTop: 28, paddingHorizontal: 2 }]}>
           <SmallHeading style={{ color: "#000" }}>
             Carregadores próximos

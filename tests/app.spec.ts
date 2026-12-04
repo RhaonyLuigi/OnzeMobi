@@ -1,5 +1,9 @@
 import { test, expect } from "@playwright/test";
-import { seedDriver } from "./fixtures";
+import { seedDriver, seedAccount } from "./fixtures";
+
+test.beforeEach(async ({ page }) => {
+  await seedAccount(page);
+});
 
 test("login validates empty fields, toggles password visibility, and opens the app", async ({
   page,

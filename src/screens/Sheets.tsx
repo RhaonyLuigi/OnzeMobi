@@ -161,6 +161,9 @@ function Select({
 function VehicleForm() {
   const app = useApp();
   const editing = app.editing;
+  const isEditing =
+    !!editing &&
+    app.saved.vehicles.some((vehicle) => vehicle.id === editing.id);
   const [brand, setBrand] = useState(
     editing?.brand === "Marca" ? "" : (editing?.brand ?? ""),
   );
@@ -192,7 +195,9 @@ function VehicleForm() {
       const n = numeric(value);
       if (!Number.isFinite(n) || n < min || n > max) {
         setTechnical(true);
-        return setError(`${name}: informe um valor de ${min} a ${max} ${unit}.`);
+        return setError(
+          `${name}: informe um valor de ${min} a ${max} ${unit}.`,
+        );
       }
     }
     if (connector === "CCS 2" && numeric(dc) === 0)
@@ -218,7 +223,7 @@ function VehicleForm() {
       battery,
     };
     app.saveVehicle(v);
-    app.setToast(editing ? "Veículo atualizado." : "Veículo cadastrado.");
+    app.setToast(isEditing ? "Veículo atualizado." : "Veículo cadastrado.");
   };
   return (
     <View style={{ paddingHorizontal: 16, paddingTop: 14, paddingBottom: 16 }}>
@@ -232,7 +237,7 @@ function VehicleForm() {
         </Pressable>
         <View>
           <T weight="semibold" style={{ color: "#000", fontSize: 15 }}>
-            {editing ? "Editar veículo" : "Cadastrar veículo"}
+            {isEditing ? "Editar veículo" : "Cadastrar veículo"}
           </T>
           <T style={{ color: "#5c5c5c", fontSize: 12, letterSpacing: 1.08 }}>
             Cadastre seu veículo para recarga
@@ -390,11 +395,11 @@ function VehicleForm() {
         </T>
       )}
       <GradientButton
-        title={editing ? "Salvar veículo" : "Cadastrar Veículo"}
+        title={isEditing ? "Salvar veículo" : "Cadastrar Veículo"}
         onPress={save}
         style={{ width: 243, alignSelf: "center", marginTop: 28 }}
       />
-      {editing && editing.id !== "preview" && (
+      {isEditing && editing && (
         <Pressable
           accessibilityRole="button"
           onPress={() => {
@@ -501,7 +506,7 @@ function AccountSheet() {
       />
       <Pressable
         accessibilityRole="button"
-        onPress={() => app.go("login")}
+        onPress={app.signOut}
         style={{ padding: 16, alignItems: "center" }}
       >
         <T style={{ color: "#b3261e" }}>Sair da conta</T>
@@ -611,11 +616,74 @@ function PaymentSheet() {
   );
 }
 
+function SimulationVehicleSheet() {
+  const app = useApp();
+  const previous = app.saved.guestVehicle;
+  const [brand, setBrand] = useState(previous?.brand ?? "BYD");
+  const [model, setModel] = useState(previous?.model ?? "Dolphin");
+  const [battery, setBattery] = useState(previous?.battery ?? 40);
+  return (
+    <View style={sh.body}>
+      <T style={sh.description}>
+        Escolha um modelo e informe a bateria para simular. Não é preciso criar
+        conta nem informar a placa.
+      </T>
+      <Select
+        label="Marca para simulação"
+        value={brand}
+        options={Object.keys(vehicleCatalog)}
+        onChange={(value) => {
+          setBrand(value);
+          setModel(Object.keys(vehicleCatalog[value])[0]);
+        }}
+      />
+      <Select
+        label="Modelo para simulação"
+        value={model}
+        options={Object.keys(vehicleCatalog[brand])}
+        onChange={setModel}
+      />
+      <T style={{ marginTop: 20, marginBottom: 12 }}>
+        Bateria atual: {battery}%
+      </T>
+      <Range
+        label="Bateria para simulação"
+        value={battery}
+        onChange={setBattery}
+        gradientTrack
+      />
+      <T style={sh.note}>
+        As características do catálogo são referências demonstrativas. Os
+        resultados são estimativas.
+      </T>
+      <GradientButton
+        title="Usar na simulação"
+        style={sh.button}
+        onPress={() => {
+          const specs = vehicleCatalog[brand][model];
+          app.setGuestVehicle({
+            ...sampleVehicle,
+            ...specs,
+            id: "guest-simulation",
+            brand,
+            model,
+            plate: "",
+            battery,
+            connector: specs.maxDcKw > 0 ? "CCS 2" : "Tipo 2",
+          });
+        }}
+      />
+    </View>
+  );
+}
+
 function SheetContent() {
   const app = useApp();
   const [value, setValue] = useState("");
   const [checked, setChecked] = useState(app.saved.notifications);
   switch (app.sheet) {
+    case "simulation-vehicle":
+      return <SimulationVehicleSheet />;
     case "alarm":
       return <AlarmSettings />;
     case "receipt":
@@ -847,6 +915,7 @@ function SheetContent() {
   }
 }
 const titles: Partial<Record<NonNullable<Sheet>, string>> = {
+  "simulation-vehicle": "Simular sem cadastro",
   garage: "Minha Garagem",
   "vehicle-picker": "Escolha seu veículo",
   alarm: "Alerta de bateria",
@@ -937,7 +1006,13 @@ const sh = StyleSheet.create({
     color: "#465366",
   },
   note: { fontSize: 12, lineHeight: 18, color: "#6b7280", marginTop: 12 },
-  hint: { fontSize: 11, lineHeight: 15, color: "#6b7280", marginTop: 5, marginLeft: 3 },
+  hint: {
+    fontSize: 11,
+    lineHeight: 15,
+    color: "#6b7280",
+    marginTop: 5,
+    marginLeft: 3,
+  },
   button: { marginTop: 24 },
   input: {
     height: 35,

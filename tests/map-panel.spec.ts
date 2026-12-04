@@ -1,5 +1,9 @@
 import { test, expect } from "@playwright/test";
-import { seedDriver } from "./fixtures";
+import { seedDriver, seedAccount } from "./fixtures";
+
+test.beforeEach(async ({ page }) => {
+  await seedAccount(page);
+});
 
 for (const touch of [false, true]) {
   test(`station panel snaps with ${touch ? "touch" : "mouse"} and preserves station selection`, async ({

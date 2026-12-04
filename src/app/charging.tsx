@@ -1,1 +1,11 @@
-export { ChargingScreen as default } from "../screens/Charging";
+import React from "react";
+import AccountGate from "../AccountGate";
+import { ChargingScreen } from "../screens/Charging";
+
+export default function AccountScreen() {
+  return (
+    <AccountGate>
+      <ChargingScreen />
+    </AccountGate>
+  );
+}

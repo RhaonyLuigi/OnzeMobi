@@ -547,9 +547,11 @@ export function MapScreen() {
                 <GradientButton
                   title="Recarregar"
                   onPress={() =>
-                    app.selected
+                    !app.authenticated
                       ? app.go("configure")
-                      : app.setSheet("vehicle-picker")
+                      : app.selected
+                        ? app.go("configure")
+                        : app.setSheet("vehicle-picker")
                   }
                   round={13}
                   textStyle={{ color: C.navy }}

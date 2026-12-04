@@ -5,7 +5,7 @@ import React, {
   useCallback,
   useState,
 } from "react";
-import { usePathname, useRouter } from "expo-router";
+import { useGlobalSearchParams, usePathname, useRouter } from "expo-router";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
   newTrip,
@@ -32,6 +32,16 @@ export const routes = [
   "trip",
 ] as const;
 export type Route = (typeof routes)[number];
+export const accountRoutes: readonly Route[] = [
+  "qr",
+  "configure",
+  "summary",
+  "charging",
+  "success",
+  "profile",
+  "garage",
+  "trip",
+];
 export type Vehicle = {
   id: string;
   brand: string;
@@ -64,6 +74,7 @@ export type Charge = {
   paymentLast4?: string;
 };
 export type Sheet =
+  | "simulation-vehicle"
   | "garage"
   | "alarm"
   | "receipt"
@@ -146,6 +157,8 @@ export const stations = [
   },
 ];
 type Saved = {
+  authenticated: boolean;
+  guestVehicle: Vehicle | null;
   vehicles: Vehicle[];
   selected: string | null;
   profile: { name: string; email: string };
@@ -168,6 +181,8 @@ type Saved = {
   alarm: { sessionId: string; threshold: number; triggered: boolean } | null;
 };
 const initial: Saved = {
+  authenticated: false,
+  guestVehicle: null,
   vehicles: [],
   selected: null,
   // Empty profile: screens show placeholders instead of fake values.
@@ -190,17 +205,19 @@ const initial: Saved = {
 };
 function useAppState() {
   const router = useRouter();
+  const params = useGlobalSearchParams<{ next?: string }>();
+  const authDestination: Route =
+    routes.includes(params.next as Route) &&
+    !["splash", "login", "signup", "recovery"].includes(params.next ?? "")
+      ? (params.next as Route)
+      : "home";
   const pathname = usePathname();
   const pathRoute = pathname.replace(/^\//, "") as Route;
   const route: Route =
-    pathname === "/"
-      ? "splash"
-      : routes.includes(pathRoute)
-        ? pathRoute
-        : "home";
+    pathname === "/" ? "home" : routes.includes(pathRoute) ? pathRoute : "home";
   const [saved, setSaved] = useState<Saved>(initial);
   const [ready, setReady] = useState(false);
-  const [sheet, setSheet] = useState<Sheet>(null);
+  const [sheet, setSheetState] = useState<Sheet>(null);
   const [editing, setEditing] = useState<Vehicle | null>(null);
   const [vehicleFormReturn, setVehicleFormReturn] = useState<
     "garage" | "vehicle-picker" | null
@@ -220,15 +237,26 @@ function useAppState() {
   const [toast, setToast] = useState("");
   const session = saved.session;
   const setSession = (session: Charge) => setSaved((s) => ({ ...s, session }));
-  const selected = saved.vehicles.find((v) => v.id === saved.selected) ?? null;
-  const simReady = !!selected;
-  const vehicle = selected ?? sampleVehicle;
-  const current = selected?.battery ?? 0;
+  const authenticated = saved.authenticated;
+  const selected = authenticated
+    ? (saved.vehicles.find((v) => v.id === saved.selected) ?? null)
+    : null;
+  const simulationVehicle = selected ?? saved.guestVehicle;
+  const simReady = !!simulationVehicle;
+  const vehicle = simulationVehicle ?? sampleVehicle;
+  const current = simulationVehicle?.battery ?? 0;
   const setCurrent = (battery: number) =>
     setSaved((s) => ({
       ...s,
+      guestVehicle:
+        !selected && s.guestVehicle
+          ? {
+              ...s.guestVehicle,
+              battery: Math.round(Math.max(0, Math.min(100, battery))),
+            }
+          : s.guestVehicle,
       vehicles: s.vehicles.map((v) =>
-        v.id === s.selected
+        selected && v.id === s.selected
           ? { ...v, battery: Math.round(Math.max(0, Math.min(100, battery))) }
           : v,
       ),
@@ -267,7 +295,8 @@ function useAppState() {
             // Older versions stored the placeholders "Nome" and
             // "Seunome@gmail.com" as real values; treat them as empty.
             const profile = {
-              name: data.profile?.name === "Nome" ? "" : (data.profile?.name ?? ""),
+              name:
+                data.profile?.name === "Nome" ? "" : (data.profile?.name ?? ""),
               email:
                 data.profile?.email === "Seunome@gmail.com"
                   ? ""
@@ -311,6 +340,7 @@ function useAppState() {
     const alarm = saved.alarm;
     if (
       !ready ||
+      !authenticated ||
       !saved.active ||
       !alarm ||
       alarm.triggered ||
@@ -328,7 +358,14 @@ function useAppState() {
       void deliverBatteryAlarm(alarm.threshold);
     }, 0);
     return () => clearTimeout(timer);
-  }, [ready, saved.active, saved.alarm, session?.id, liveCharge.battery]);
+  }, [
+    ready,
+    authenticated,
+    saved.active,
+    saved.alarm,
+    session?.id,
+    liveCharge.battery,
+  ]);
   useEffect(() => {
     if (!toast) return;
     const t = setTimeout(() => setToast(""), 3500);
@@ -336,11 +373,60 @@ function useAppState() {
   }, [toast]);
   const go = useCallback(
     (next: Route) => {
-      setSheet(null);
-      router.push(next === "splash" ? "/" : `/${next}`);
+      setSheetState(null);
+      if (!authenticated && accountRoutes.includes(next)) {
+        router.push({ pathname: "/login", params: { next } });
+      } else if (["login", "signup", "recovery"].includes(next)) {
+        router.push({
+          pathname: `/${next}` as "/login",
+          params: { next: authDestination },
+        });
+      } else router.push(next === "splash" ? "/" : `/${next}`);
     },
-    [router],
+    [router, authenticated, authDestination],
   );
+  const requestLogin = (next: Route) => {
+    setSheetState(null);
+    if (authenticated) go(next);
+    else router.push({ pathname: "/login", params: { next } });
+  };
+  const setSheet = (next: Sheet) => {
+    if (
+      !authenticated &&
+      next &&
+      !["simulation-vehicle", "terms", "google", "recovery-sent"].includes(next)
+    ) {
+      if (next === "vehicle-picker") setSheetState("simulation-vehicle");
+      else requestLogin("profile");
+      return;
+    }
+    setSheetState(next);
+  };
+  const signIn = (profile: Saved["profile"]) => {
+    setSheetState(null);
+    setSaved((s) => ({ ...s, authenticated: true, profile }));
+    router.replace(`/${authDestination}`);
+  };
+  const signOut = () => {
+    setSheetState(null);
+    setAlarmRinging(false);
+    setSaved((s) => ({ ...s, authenticated: false }));
+    router.replace("/home");
+  };
+  const setGuestVehicle = (vehicle: Vehicle) => {
+    setSaved((s) => ({
+      ...s,
+      guestVehicle: vehicle,
+      draft: {
+        ...s.draft,
+        station: null,
+        target: Math.max(80, vehicle.battery),
+        connector: vehicle.connector,
+        power: vehicle.connector === "Tipo 2" ? 22 : 60,
+      },
+    }));
+    setSheetState(null);
+  };
   const back = () => {
     if (sheet) {
       setSheet(null);
@@ -352,6 +438,10 @@ function useAppState() {
   const update = (patch: Partial<Saved>) =>
     setSaved((s) => ({ ...s, ...patch }));
   const start = () => {
+    if (!authenticated) {
+      requestLogin("summary");
+      return;
+    }
     if (!selected) {
       setSheet("vehicle-picker");
       return;
@@ -369,7 +459,11 @@ function useAppState() {
       go("charging");
       return;
     }
-    if (target <= selected.battery || energy <= 0) { setToast("Selecione uma carga acima da bateria atual."); go("configure"); return; }
+    if (target <= selected.battery || energy <= 0) {
+      setToast("Selecione uma carga acima da bateria atual.");
+      go("configure");
+      return;
+    }
     const charge: Charge = {
       id: Date.now().toString(),
       station: stations[station ?? 0].name,
@@ -393,7 +487,11 @@ function useAppState() {
     go("charging");
   };
   const finish = () => {
-    if (!session || !saved.active) { setSheet(null); setToast("Não há uma recarga ativa para concluir."); return; }
+    if (!session || !saved.active) {
+      setSheet(null);
+      setToast("Não há uma recarga ativa para concluir.");
+      return;
+    }
     const charge: Charge = {
       ...(session ?? {
         id: Date.now().toString(),
@@ -449,11 +547,18 @@ function useAppState() {
     vehicle: Vehicle | null = null,
     returnTo: "garage" | "vehicle-picker" | null = null,
   ) => {
-    setEditing(vehicle);
+    if (!authenticated) {
+      requestLogin("garage");
+      return;
+    }
+    setEditing(vehicle ?? (!selected ? saved.guestVehicle : null));
     setVehicleFormReturn(returnTo);
     setSheet("vehicle-form");
   };
   const saveVehicle = (v: Vehicle) => {
+    const preserveSimulation =
+      v.id === "guest-simulation" &&
+      !saved.vehicles.some((old) => old.id === v.id);
     setSaved((s) => ({
       ...s,
       vehicles: s.vehicles.some((old) => old.id === v.id)
@@ -462,9 +567,12 @@ function useAppState() {
       selected: v.id,
       draft: {
         ...s.draft,
-        station: null,
+        station: preserveSimulation ? s.draft.station : null,
         connector: v.connector,
-        target: Math.min(100, Math.max(80, v.battery + 1)),
+        target: Math.min(
+          100,
+          Math.max(preserveSimulation ? s.draft.target : 80, v.battery + 1),
+        ),
       },
     }));
     setSheet(vehicleFormReturn);
@@ -492,6 +600,13 @@ function useAppState() {
   };
   return {
     route,
+    authenticated,
+    authDestination,
+    requestLogin,
+    signIn,
+    signOut,
+    simulationVehicle,
+    setGuestVehicle,
     go,
     back,
     saved,

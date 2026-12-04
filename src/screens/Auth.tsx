@@ -112,13 +112,10 @@ export function AuthScreen() {
       return app.setToast("As senhas precisam ser iguais.");
     if (signup && !checked)
       return app.setToast("Aceite os termos para criar sua conta.");
-    app.update({
-      profile: {
-        name: name.trim() || app.saved.profile.name,
-        email: email.trim(),
-      },
+    app.signIn({
+      name: name.trim() || app.saved.profile.name,
+      email: email.trim(),
     });
-    app.go("home");
   };
   return (
     <KeyboardAvoidingView
@@ -205,11 +202,25 @@ export function AuthScreen() {
                 ? "Digite seu e-mail ou telefone para receber um código de recuperação"
                 : signup
                   ? "Comece sua jornada com a ONZE mobi"
-                  : "Faça login para continuar"}
+                  : app.authDestination !== "home"
+                    ? "Entre para continuar de onde parou"
+                    : "Faça login para continuar"}
             </T>
           </View>
+          {!signup && !recovery && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Continuar simulando sem login"
+              onPress={() => app.go("home")}
+              style={{ alignItems: "center", padding: 14, marginTop: 12 }}
+            >
+              <T style={{ color: C.cyan, fontSize: 13 }}>
+                Continuar simulando sem login
+              </T>
+            </Pressable>
+          )}
           <View
-            style={{ marginTop: recovery ? 40 : signup ? 20 : 45, gap: 14 }}
+            style={{ marginTop: recovery ? 40 : signup ? 20 : 12, gap: 14 }}
           >
             {signup && (
               <AuthField

@@ -1,7 +1,11 @@
 import { test, expect, type Page } from "@playwright/test";
 import { PDFDocument } from "pdf-lib";
 import fs from "node:fs/promises";
-import { seedDriver } from "./fixtures";
+import { seedDriver, seedAccount } from "./fixtures";
+
+test.beforeEach(async ({ page }) => {
+  await seedAccount(page);
+});
 
 async function register(
   page: Page,
